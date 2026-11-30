@@ -10,6 +10,7 @@
     --page: #f9f9f9; --surface: #ffffff; --border: rgba(11,11,11,0.10);
     --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
     --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --p1: #ee7fac; --p2: #008a17; --p3: #6a4ce2;  /* products A, B, C */
     --pos: #257de0; --neg: #ec4647; --up: #006c10;
     --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
   }
@@ -19,6 +20,7 @@
       --page: #0b0b0b; --surface: #191919; --border: rgba(255,255,255,0.10);
       --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
       --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --p1: #e24d8b; --p2: #0aac23; --p3: #9887ef;
       --pos: #338ced; --neg: #eb6263; --up: #53c556;
     }
   }
@@ -27,6 +29,7 @@
     --page: #0b0b0b; --surface: #191919; --border: rgba(255,255,255,0.10);
     --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --p1: #e24d8b; --p2: #0aac23; --p3: #9887ef;
     --pos: #338ced; --neg: #eb6263; --up: #53c556;
   }
   * { box-sizing: border-box; }
@@ -80,8 +83,8 @@
     <span class="muted" id="asof">Loading…</span>
     <button id="refresh" type="button">Refresh</button>
   </header>
-  <p class="sub">The decision each round: for each product, follow the moving-average signal or override it by hand,
-    given how I'm doing against the three random baselines and how much risk I'm carrying.</p>
+  <p class="sub">The decision each round: let the trend + cycle forecast keep trading, or override it by hand —
+    given whether my trading is adding value over never trading, how much risk I'm carrying, and whether the model is still accurate.</p>
   <p id="error" class="err" hidden></p>
 
   <div class="tiles" id="tiles"></div>
@@ -90,7 +93,7 @@
   <section class="card">
     <div class="row">
       <div>
-        <h2 id="perfTitle">Return since I joined vs. baselines</h2>
+        <h2 id="perfTitle">Return since I joined vs. benchmarks</h2>
         <p class="sub" id="perfSub">Every trader indexed to their value at tick <span class="joinT"></span>, when I started, so the comparison is like-for-like.</p>
       </div>
       <div role="group" aria-label="Performance view">
@@ -114,6 +117,35 @@
       <h2>Risk / return scorecard</h2>
       <p class="sub">Since tick <span class="joinT"></span>. Volatility = std. dev. of tick-to-tick % change in value.</p>
       <div class="tablewrap"><table id="riskTable"></table></div>
+    </div>
+  </section>
+
+  <!-- EXPOSURE + MODEL TRUST -->
+  <section class="grid2">
+    <div class="card">
+      <h2>Portfolio mix — cash &amp; exposure</h2>
+      <p class="sub" id="mixSub">Share of my total value held as cash and as each product. A big single slice = concentrated risk;
+        a thin cash slice = the budget guard will cut buy signals.</p>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--ink-2)"></i>Cash</span>
+        <span><i class="dot" style="background:var(--p1)"></i>A</span>
+        <span><i class="dot" style="background:var(--p2)"></i>B</span>
+        <span><i class="dot" style="background:var(--p3)"></i>C</span>
+      </div>
+      <div class="chart small"><canvas id="mixChart" aria-label="Portfolio mix chart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Can I trust the model?</h2>
+      <p class="sub">Each past 12-tick forecast checked against the price that actually happened (last <span id="evalN"></span> forecasts).
+        Direction right = forecast and reality moved the same way — that's what makes a trade profitable.</p>
+      <div class="tablewrap"><table id="trustTable"></table></div>
+      <div class="muted" style="font-size:12px;margin-top:10px">Forecast error by target tick (|forecast − actual| / actual)</div>
+      <div class="legend">
+        <span><i class="swatch" style="border-color:var(--p1)"></i>A</span>
+        <span><i class="swatch" style="border-color:var(--p2)"></i>B</span>
+        <span><i class="swatch" style="border-color:var(--p3)"></i>C</span>
+      </div>
+      <div class="chart tiny" style="height:120px"><canvas id="errChart" aria-label="Forecast error chart"></canvas></div>
     </div>
   </section>
 
@@ -161,11 +193,15 @@ const MINE = "https://raw.githubusercontent.com/mayahamdy/ensim-trader-mayahamdy
 const ME = "mayahamdy";
 const BASELINES = ["random_trader", "random_buyer", "random_seller"];
 const TRADERS = [ME, ...BASELINES];
-const LABEL = { mayahamdy: "Me", random_trader: "Random trader", random_buyer: "Random buyer", random_seller: "Random seller" };
-const SLOT = { mayahamdy: "--s1", random_trader: "--s2", random_buyer: "--s3", random_seller: "--s4" };
-const DASH = { mayahamdy: [], random_trader: [6, 4], random_buyer: [2, 3], random_seller: [10, 3, 2, 3] };
+const HOLD = "hold"; // benchmark: my starting holdings, never traded
+const SERIES = [ME, HOLD, ...BASELINES];
+const LABEL = { mayahamdy: "Me", hold: "Never traded", random_trader: "Random trader", random_buyer: "Random buyer", random_seller: "Random seller" };
+const SLOT = { mayahamdy: "--s1", hold: "--ink-2", random_trader: "--s2", random_buyer: "--s3", random_seller: "--s4" };
+const DASH = { mayahamdy: [], hold: [], random_trader: [6, 4], random_buyer: [2, 3], random_seller: [10, 3, 2, 3] };
 const PRODUCTS = ["A", "B", "C"];
+const PSLOT = { A: "--p1", B: "--p2", C: "--p3" };
 const RESERVE = 50;
+const EVAL_N = 40; // how many past forecasts to score in "Can I trust the model?"
 
 let state = null, perfMode = "return", sigWindow = 60;
 const charts = {};
@@ -240,12 +276,21 @@ function signalAt(prices) {
   return { fit, price, forecast, change: change * 100, signal: Math.max(-1, Math.min(1, GAIN * change)) };
 }
 
+// Fits are the expensive part and the signal panels + accuracy table reuse them: cache per product & history length.
+let sigCache = new Map();
+function signalFor(p, n) {
+  const key = p + ":" + n;
+  if (!sigCache.has(key)) sigCache.set(key, signalAt(state.market.history.slice(0, n).map(r => r[p])));
+  return sigCache.get(key);
+}
+
 async function load() {
   document.getElementById("error").hidden = true;
   document.getElementById("asof").textContent = "Loading…";
   try {
-    const [market, history, decisions, ...live] = await Promise.all([
+    const [market, leaderboard, history, decisions, ...live] = await Promise.all([
       getJSON([ORG + "/docs/data/market.json"]),
+      getJSON([ORG + "/docs/data/leaderboard.json"]).catch(() => null),
       getJSON([MINE + "/docs/data/history.json", "data/history.json"]),
       getJSON([MINE + "/docs/data/decisions.json", "data/decisions.json"]).catch(() => []),
       ...TRADERS.map(t => getJSON([`${ORG}/traders/${t}/holdings.json`]).catch(() => null)),
@@ -259,7 +304,8 @@ async function load() {
     if (!snaps.length || lastRow.t > snaps[snaps.length - 1].t) snaps.push(liveSnap);
     else if (lastRow.t === snaps[snaps.length - 1].t) snaps[snaps.length - 1] = liveSnap;
 
-    state = { market, snaps, decisions, live: liveHoldings };
+    state = { market, leaderboard, snaps, decisions, live: liveHoldings };
+    sigCache = new Map();
     render();
     document.getElementById("asof").textContent =
       `Market tick ${lastRow.t} · ${new Date(lastRow.timestamp).toLocaleString()} · loaded ${new Date().toLocaleTimeString()}`;
@@ -279,8 +325,11 @@ function series() {
     out[t] = snaps.map(s => s.holdings[t] ? { t: s.t, ts: s.timestamp, v: value(s.holdings[t], s.prices) } : null).filter(Boolean);
   }
   const joinT = joinIdx >= 0 ? snaps[joinIdx].t : snaps[0].t;
+  // Benchmark: the exact holdings I started with, revalued at every later price, never traded.
+  const start = joinIdx >= 0 ? snaps[joinIdx].holdings[ME] : null;
+  out[HOLD] = start ? snaps.slice(joinIdx).map(s => ({ t: s.t, ts: s.timestamp, v: value(start, s.prices) })) : [];
   const since = {};
-  for (const t of TRADERS) {
+  for (const t of SERIES) {
     const pts = out[t].filter(p => p.t >= joinT);
     const base = pts.length ? pts[0].v : NaN;
     let peak = -Infinity;
@@ -290,7 +339,7 @@ function series() {
       return { ...p, ret: (p.v / base - 1) * 100, dd: (p.v / peak - 1) * 100, step: prev ? (p.v / prev - 1) * 100 : null };
     });
   }
-  return { all: out, since, joinT };
+  return { all: out, since, joinT, joinIdx };
 }
 
 function stats(pts) {
@@ -305,14 +354,48 @@ function stats(pts) {
 
 function render() {
   const S = series();
-  const st = Object.fromEntries(TRADERS.map(t => [t, stats(S.since[t])]));
+  const st = Object.fromEntries(SERIES.map(t => [t, stats(S.since[t])]));
+  const trust = computeTrust();
   document.querySelectorAll(".joinT").forEach(e => e.textContent = S.joinT);
-  renderTiles(S, st);
+  renderTiles(S, st, trust);
   renderPerf(S);
   renderDD(S);
   renderRisk(st);
+  renderMix(S);
+  renderTrust(trust);
   renderSignals();
   renderLog();
+}
+
+// Score past forecasts: for origin tick i, the 12-tick forecast vs the price actually seen at i + 12.
+function computeTrust() {
+  const hist = state.market.history, n = hist.length;
+  const out = {};
+  for (const p of PRODUCTS) {
+    const pts = [];
+    for (let i = Math.max(MIN_HISTORY - 1, n - 1 - HORIZON - EVAL_N + 1); i <= n - 1 - HORIZON; i++) {
+      const s = signalFor(p, i + 1);
+      if (!s) continue;
+      const now = hist[i][p], actual = hist[i + HORIZON][p];
+      pts.push({ x: hist[i + HORIZON].t, ts: hist[i + HORIZON].timestamp,
+                 err: Math.abs(s.forecast - actual) / actual * 100,
+                 hit: Math.sign(s.forecast - now) === Math.sign(actual - now) });
+    }
+    const cur = signalFor(p, n);
+    const hitRate = pts.length ? pts.filter(q => q.hit).length / pts.length * 100 : null;
+    const mae = pts.length ? pts.reduce((a, q) => a + q.err, 0) / pts.length : null;
+    const r2 = cur ? cur.fit.r2 : null;
+    const status = hitRate == null || r2 == null ? { color: "--warning", text: "No data" }
+      : hitRate >= 65 && r2 >= 0.9 ? { color: "--good", text: "Trust" }
+      : hitRate >= 55 && r2 >= 0.8 ? { color: "--warning", text: "Watch" }
+      : { color: "--critical", text: "Override by hand" };
+    out[p] = { pts, hitRate, mae, r2, period: cur?.fit.period, status };
+  }
+  return out;
+}
+
+function statusHTML(s) {
+  return `<span class="status"><i class="dot" style="background:var(${s.color})"></i>${s.text}</span>`;
 }
 
 function tile(label, value, note, status) {
@@ -320,34 +403,55 @@ function tile(label, value, note, status) {
           <div class="note">${status ? `<span class="status"><i class="dot" style="background:var(${status.color})"></i>${status.text}</span> ` : ""}${note || ""}</div></div>`;
 }
 
-function renderTiles(S, st) {
+function renderTiles(S, st, trust) {
   const me = st[ME];
-  const ranked = TRADERS.filter(t => st[t].ret != null).sort((a, b) => st[b].ret - st[a].ret);
-  const rank = ranked.indexOf(ME) + 1;
-  const best = ranked.filter(t => t !== ME)[0];
-  const lead = me.ret - st[best].ret;
   const h = state.live[ME] || state.snaps[state.snaps.length - 1].holdings[ME];
   const cash = h ? h.money : NaN;
   const spendable = Math.max(0, cash - RESERVE);
-  const lastDec = state.decisions[state.decisions.length - 1];
   const cashStatus = spendable < 100 ? { color: "--critical", text: "Can't buy" }
                    : spendable < 1000 ? { color: "--warning", text: "Low" } : { color: "--good", text: "OK" };
+
+  // Leaderboard rank among every trader in the game (students + baselines).
+  let rankTile = tile("Leaderboard rank", "—", "leaderboard unavailable");
+  const lb = state.leaderboard?.leaderboard;
+  if (lb) {
+    const sorted = lb.slice().sort((a, b) => b.total_value - a.total_value);
+    const i = sorted.findIndex(x => x.id === ME);
+    if (i >= 0) {
+      const gapTop = sorted[0].total_value - sorted[i].total_value;
+      const next = sorted[i - 1], prev = sorted[i + 1];
+      rankTile = tile("Leaderboard rank", `${i + 1} / ${sorted.length}`,
+        i === 0 ? `leading by ${fmt(sorted[0].total_value - sorted[1].total_value)}`
+                : `${fmt(gapTop)} behind #1 (${sorted[0].name}) · ${fmt(next.total_value - sorted[i].total_value)} to #${i}` +
+                  (prev ? ` · ${fmt(sorted[i].total_value - prev.total_value)} ahead of #${i + 2}` : ""));
+    }
+  }
+
+  // Value my trading added = me minus my own starting holdings left untouched.
+  const holdV = st[HOLD].value, added = me.value - holdV;
+  const addedTile = tile("Value added by trading", (added >= 0 ? "+" : "−") + fmt(Math.abs(added)),
+    `${pct(added / holdV * 100)} vs. never trading (${fmt(holdV)})`,
+    added > 0 ? { color: "--good", text: "Adding value" } : { color: "--critical", text: "Losing value" });
+
+  // Model trust = the weakest product decides.
+  const order = { "--critical": 0, "--warning": 1, "--good": 2 };
+  const worst = PRODUCTS.slice().sort((a, b) => order[trust[a].status.color] - order[trust[b].status.color])[0];
+  const trustTile = tile("Model trust", PRODUCTS.map(p => `${p} ${trust[p].hitRate != null ? trust[p].hitRate.toFixed(0) + "%" : "—"}`).join(" · "),
+    `direction right, last ${EVAL_N} forecasts · weakest: ${worst}`, trust[worst].status);
+
   document.getElementById("tiles").innerHTML = [
     tile("Total value", fmt(me.value), `${pct(me.ret)} since tick ${S.joinT}`),
-    tile("Rank vs. baselines", `${rank} / ${ranked.length}`,
-         `${pct(lead)} vs. best baseline (${LABEL[best]})`,
-         lead >= 0 ? { color: "--good", text: "Ahead" } : { color: "--critical", text: "Behind" }),
-    tile("Max drawdown", pct(me.maxDD), me.vol != null ? `volatility ${me.vol.toFixed(2)}% / tick` : "needs more ticks"),
+    rankTile,
+    addedTile,
+    tile("Max drawdown", pct(me.maxDD), me.vol != null ? `volatility ${me.vol.toFixed(2)}% / tick (${me.n} ticks — noisy until ~30)` : "needs more ticks"),
     tile("Cash available to buy", fmt(spendable, 2), `money ${fmt(cash, 2)} − reserve ${RESERVE}`, cashStatus),
-    tile("Current decision", lastDec ? PRODUCTS.map(p => `${p} ${sgn(lastDec.decision[p])}`).join(" · ") : "—",
-         lastDec ? `written ${new Date(lastDec.updated_at).toLocaleString()}` : ""),
+    trustTile,
   ].join("");
-  const decTile = document.querySelector("#tiles .tile:last-child .value");
-  decTile.style.fontSize = "15px";
+  document.querySelector("#tiles .tile:last-child .value").style.fontSize = "15px";
 }
 
 function legendHTML() {
-  return TRADERS.map(t => `<span><i class="swatch" style="border-color:var(${SLOT[t]});border-top-style:${t === ME ? "solid" : "dashed"};border-top-width:${t === ME ? 3 : 2}px"></i>${LABEL[t]}</span>`).join("");
+  return SERIES.map(t => `<span><i class="swatch" style="border-color:var(${SLOT[t]});border-top-style:${DASH[t].length ? "dashed" : "solid"};border-top-width:${t === ME ? 3 : 2}px"></i>${LABEL[t]}</span>`).join("");
 }
 
 function baseOptions(yTitle, yFmt) {
@@ -383,14 +487,15 @@ function draw(id, config) {
 function renderPerf(S) {
   document.getElementById("perfLegend").innerHTML = legendHTML();
   if (perfMode === "return") {
-    document.getElementById("perfTitle").textContent = "Return since I joined vs. baselines";
-    document.getElementById("perfSub").innerHTML = `Every trader indexed to their own value at tick ${S.joinT}, when I started, so the comparison is like-for-like.`;
-    draw("perfChart", { type: "line", data: { datasets: TRADERS.map(t => lineDS(t, S.since[t], "ret")) },
+    document.getElementById("perfTitle").textContent = "Return since I joined vs. benchmarks";
+    document.getElementById("perfSub").innerHTML = `Every series indexed to its own value at tick ${S.joinT}, when I started. The gray line is my starting
+      holdings never traded — the gap between it and my line is what my trading actually earned; the rest is just the market moving.`;
+    draw("perfChart", { type: "line", data: { datasets: SERIES.map(t => lineDS(t, S.since[t], "ret")) },
                         options: baseOptions("Return since join (%)", v => pct(v)) });
   } else {
     document.getElementById("perfTitle").textContent = "Total portfolio value, whole game";
     document.getElementById("perfSub").textContent = "Absolute value (money + holdings at market price). The baselines have traded since tick 1; I start where my line starts.";
-    draw("perfChart", { type: "line", data: { datasets: TRADERS.map(t => lineDS(t, S.all[t], "v")) },
+    draw("perfChart", { type: "line", data: { datasets: SERIES.map(t => lineDS(t, S.all[t], "v")) },
                         options: baseOptions("Total value", v => fmt(v)) });
   }
 }
@@ -399,18 +504,68 @@ function renderDD(S) {
   document.getElementById("ddLegend").innerHTML = legendHTML();
   const o = baseOptions("Drawdown (%)", v => pct(v, 1));
   o.scales.y.max = 0;
-  draw("ddChart", { type: "line", data: { datasets: TRADERS.map(t => lineDS(t, S.since[t], "dd")) }, options: o });
+  draw("ddChart", { type: "line", data: { datasets: SERIES.map(t => lineDS(t, S.since[t], "dd")) }, options: o });
 }
 
 function renderRisk(st) {
-  const rows = TRADERS.map(t => {
+  const rows = SERIES.map(t => {
     const s = st[t];
-    return `<tr class="${t === ME ? "me" : ""}"><td style="white-space:nowrap"><i class="swatch" style="border-color:var(${SLOT[t]});border-top-style:${t === ME ? "solid" : "dashed"}"></i> ${LABEL[t]}</td>
+    return `<tr class="${t === ME ? "me" : ""}"><td style="white-space:nowrap"><i class="swatch" style="border-color:var(${SLOT[t]});border-top-style:${DASH[t].length ? "dashed" : "solid"}"></i> ${LABEL[t]}</td>
       <td class="num">${pct(s.ret)}</td><td class="num">${s.vol != null ? s.vol.toFixed(2) + "%" : "—"}</td>
       <td class="num">${pct(s.maxDD)}</td><td class="num">${s.ratio != null ? s.ratio.toFixed(2) : "—"}</td></tr>`;
   }).join("");
   document.getElementById("riskTable").innerHTML =
     `<thead><tr><th>Trader</th><th class="num">Return</th><th class="num">Volatility</th><th class="num">Max DD</th><th class="num">Return / vol</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+function renderMix(S) {
+  // My holdings at each snapshot since I joined, split into cash + each product's market value, as % of total.
+  const rows = state.snaps.slice(S.joinIdx).filter(s => s.holdings[ME]).map(s => {
+    const h = s.holdings[ME], total = value(h, s.prices);
+    const part = { cash: h.money / total * 100 };
+    for (const p of PRODUCTS) part[p] = (h.products[p] || 0) * s.prices[p] / total * 100;
+    return { x: s.t, ts: s.timestamp, ...part };
+  });
+  const keys = [["cash", "Cash", "--ink-2"], ...PRODUCTS.map(p => [p, p, PSLOT[p]])];
+  const ds = keys.map(([k, label, slot], i) => ({
+    label, data: rows.map(r => ({ x: r.x, y: r[k], ts: r.ts })),
+    borderColor: css("--surface"), borderWidth: 2, backgroundColor: css(slot) + "d9",
+    fill: i === 0 ? "origin" : "-1", pointRadius: 0, pointHoverRadius: 4, tension: 0 }));
+  const o = baseOptions("Share of my value (%)", v => v.toFixed(0) + "%");
+  o.scales.y.stacked = true; o.scales.y.min = 0; o.scales.y.max = 100;
+  o.plugins.tooltip.callbacks.label = c => `${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`;
+  draw("mixChart", { type: "line", data: { datasets: ds }, options: o });
+
+  const last = rows[rows.length - 1];
+  if (last) {
+    const big = PRODUCTS.slice().sort((a, b) => last[b] - last[a])[0];
+    document.getElementById("mixSub").innerHTML =
+      `Share of my total value held as cash and as each product. Now: <b>cash ${last.cash.toFixed(1)}%</b> · ` +
+      PRODUCTS.map(p => `${p} ${last[p].toFixed(1)}%`).join(" · ") +
+      ` — largest single exposure is <b>${big} (${last[big].toFixed(0)}%)</b>. A thin cash slice means the budget guard will cut buy signals.`;
+  }
+}
+
+function renderTrust(trust) {
+  document.getElementById("evalN").textContent = EVAL_N;
+  document.getElementById("trustTable").innerHTML =
+    `<thead><tr><th>Product</th><th class="num">Direction right</th><th class="num">Avg. error</th><th class="num">Fit R²</th><th class="num">Cycle</th><th>Status</th></tr></thead><tbody>` +
+    PRODUCTS.map(p => { const t = trust[p]; return `<tr>
+      <td style="white-space:nowrap"><i class="dot" style="background:var(${PSLOT[p]})"></i> ${p}</td>
+      <td class="num">${t.hitRate != null ? t.hitRate.toFixed(0) + "%" : "—"}</td>
+      <td class="num">${t.mae != null ? t.mae.toFixed(1) + "%" : "—"}</td>
+      <td class="num">${t.r2 != null ? t.r2.toFixed(2) : "—"}</td>
+      <td class="num">${t.period ?? "—"} ticks</td>
+      <td style="white-space:nowrap">${statusHTML(t.status)}</td></tr>`; }).join("") +
+    `</tbody>`;
+
+  const o = baseOptions("", v => v.toFixed(0) + "%");
+  o.scales.x.title.display = false; o.scales.y.min = 0;
+  o.plugins.tooltip.callbacks.label = c => `${c.dataset.label}: ${c.parsed.y.toFixed(1)}% error`;
+  draw("errChart", { type: "line", options: o, data: { datasets: PRODUCTS.map(p => ({
+    label: p, data: trust[p].pts.map(q => ({ x: q.x, y: q.err, ts: q.ts })),
+    borderColor: css(PSLOT[p]), backgroundColor: css(PSLOT[p]), borderWidth: 2,
+    pointRadius: 0, pointHoverRadius: 4, tension: 0 })) } });
 }
 
 function renderSignals() {
@@ -431,10 +586,10 @@ function renderSignals() {
     const prices = hist.map(r => r[p]);
     const rows = [];
     for (let i = from; i < hist.length; i++) {
-      const s = signalAt(prices.slice(0, i + 1));
+      const s = signalFor(p, i + 1);
       rows.push({ x: hist[i].t, ts: hist[i].timestamp, price: prices[i], sig: s ? s.signal : 0 });
     }
-    const cur = signalAt(prices);
+    const cur = signalFor(p, hist.length);
     const lastT = hist[hist.length - 1].t;
     // Current fit drawn over the visible window, then extended HORIZON ticks into the future.
     const fitted = [], future = [];
