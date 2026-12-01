@@ -5,34 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trading desk — mayahamdy</title>
 <style>
+  /* Turquoise theme. Series colors validated with the dataviz palette checker:
+     Me / Random trader / Random buyer pass all-pairs CVD + normal-vision checks in both modes.
+     Random seller (flat, all cash) is a neutral dotted line instead of a 4th hue. */
   :root {
     color-scheme: light;
-    --page: #f9f9f9; --surface: #ffffff; --border: rgba(11,11,11,0.10);
-    --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
-    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+    --page: #eef8f7; --surface: #ffffff; --border: rgba(15,158,151,0.22);
+    --ink: #0f2e2c; --ink-2: #4f6b69; --grid: #dcefed; --axis: #a9cfcb;
+    --accent: #0f9e97; --accent-ink: #0b7a75; --accent-soft: #e0f5f3;
+    --hero-1: #0f9e97; --hero-2: #0a6d68; --hero-ink: #ffffff;
+    --s1: #0f9e97; --s2: #f47230; --s3: #257de0; --seller: #9fb5b2;
     --p1: #ee7fac; --p2: #008a17; --p3: #6a4ce2;  /* products A, B, C */
-    --pos: #257de0; --neg: #ec4647; --up: #006c10;
+    --pos: #0f9e97; --neg: #ec4647; --up: #006c10;
     --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --page: #0b0b0b; --surface: #191919; --border: rgba(255,255,255,0.10);
-      --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
-      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --page: #071a19; --surface: #0f2422; --border: rgba(64,224,208,0.16);
+      --ink: #e6f6f4; --ink-2: #8fb3af; --grid: #1c3a37; --axis: #2f5753;
+      --accent: #1aa89f; --accent-ink: #5fd6cc; --accent-soft: #123b37;
+      --hero-1: #0d5f5a; --hero-2: #0a3f3c; --hero-ink: #e6f6f4;
+      --s1: #1aa89f; --s2: #e76624; --s3: #338ced; --seller: #5e7d79;
       --p1: #e24d8b; --p2: #0aac23; --p3: #9887ef;
-      --pos: #338ced; --neg: #eb6263; --up: #53c556;
+      --pos: #1aa89f; --neg: #eb6263; --up: #53c556;
     }
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --page: #0b0b0b; --surface: #191919; --border: rgba(255,255,255,0.10);
-    --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
-    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --page: #071a19; --surface: #0f2422; --border: rgba(64,224,208,0.16);
+    --ink: #e6f6f4; --ink-2: #8fb3af; --grid: #1c3a37; --axis: #2f5753;
+    --accent: #1aa89f; --accent-ink: #5fd6cc; --accent-soft: #123b37;
+    --hero-1: #0d5f5a; --hero-2: #0a3f3c; --hero-ink: #e6f6f4;
+    --s1: #1aa89f; --s2: #e76624; --s3: #338ced; --seller: #5e7d79;
     --p1: #e24d8b; --p2: #0aac23; --p3: #9887ef;
-    --pos: #338ced; --neg: #eb6263; --up: #53c556;
+    --pos: #1aa89f; --neg: #eb6263; --up: #53c556;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--page); color: var(--ink);
          font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
@@ -74,17 +84,43 @@
   .reason div { margin: 1px 0; }
   .err { color: var(--critical); }
   a { color: var(--s1); }
+  /* theme chrome */
+  .hero { background: linear-gradient(135deg, var(--hero-1), var(--hero-2)); color: var(--hero-ink);
+          border-radius: 14px; padding: 18px 20px; margin-bottom: 4px; }
+  .hero h1 { color: var(--hero-ink); }
+  .hero .muted, .hero .sub { color: var(--hero-ink); opacity: .85; margin: 6px 0 0; }
+  .hero button { background: rgba(255,255,255,.14); color: var(--hero-ink); border-color: rgba(255,255,255,.35); }
+  .tile { border-top: 3px solid var(--accent); }
+  button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+  h2 { color: var(--ink); }
+  a { color: var(--accent-ink); }
+  /* projections */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; padding: 12px 14px;
+              background: var(--accent-soft); border-radius: 10px; margin-bottom: 14px; }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; }
+  input[type=range] { accent-color: var(--accent); width: 160px; max-width: 40vw; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 10px 3px 6px; cursor: pointer; }
+  .manual { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; width: 100%; }
+  .manual b { font-variant-numeric: tabular-nums; min-width: 3.4em; display: inline-block; }
+  h3 { font-size: 14px; margin: 0 0 2px; }
+  .heat { border-collapse: separate; border-spacing: 2px; width: auto; }
+  .heat td { width: 14px; min-width: 10px; height: 22px; padding: 0; border: 0; border-radius: 3px; }
+  .heat th { padding: 0 6px 0 0; border: 0; font-weight: 600; color: var(--ink); }
+  .heat .tickrow td { height: auto; font-size: 10px; color: var(--ink-2); text-align: center; background: none; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>Trading desk — mayahamdy</h1>
-    <span class="muted" id="asof">Loading…</span>
-    <button id="refresh" type="button">Refresh</button>
-  </header>
-  <p class="sub">The decision each round: let the trend + cycle forecast keep trading, or override it by hand —
-    given whether my trading is adding value over never trading, how much risk I'm carrying, and whether the model is still accurate.</p>
+  <div class="hero">
+    <header>
+      <h1>Trading desk — mayahamdy</h1>
+      <span class="muted" id="asof">Loading…</span>
+      <button id="refresh" type="button">Refresh</button>
+    </header>
+    <p class="sub">The decision each round: let the trend + cycle forecast keep trading, or override it by hand —
+      given whether my trading is adding value over never trading, how much risk I'm carrying, and whether the model is still accurate.</p>
+  </div>
   <p id="error" class="err" hidden></p>
 
   <div class="tiles" id="tiles"></div>
@@ -103,6 +139,63 @@
     </div>
     <div class="legend" id="perfLegend"></div>
     <div class="chart"><canvas id="perfChart" aria-label="Performance chart"></canvas></div>
+  </section>
+
+  <!-- PROJECTIONS -->
+  <section class="card">
+    <h2>Projections — what happens next?</h2>
+    <p class="sub">Prices are projected from each product's fitted trend + cycle. Today's gap from the model shrinks by half each tick,
+      as in the market's public price formula. The trading rules are the market's own: 100 units per 1.0 of signal, the reserve, and no selling what you don't hold.
+      The band is ±1 typical forecast miss (from the model's past errors, widening with the horizon). Every scenario starts from my current holdings.</p>
+    <div class="controls">
+      <label>Horizon <input type="range" id="hz" min="1" max="48" value="24" aria-label="Projection horizon in ticks">
+        <b id="hzV"></b><span class="muted" id="hzTime"></span></label>
+      <div role="group" aria-label="Scenarios" style="display:flex;gap:8px;flex-wrap:wrap">
+        <label class="chip"><input type="checkbox" data-scn="algo" checked> Algorithm keeps trading</label>
+        <label class="chip"><input type="checkbox" data-scn="stop" checked> Stop trading now</label>
+        <label class="chip"><input type="checkbox" data-scn="manual"> My manual plan</label>
+      </div>
+      <label><input type="checkbox" id="bandOn" checked> Uncertainty band</label>
+      <div class="manual" id="manualBox" hidden>
+        <span class="muted">Manual plan (held constant every tick):</span>
+        <label>A <input type="range" min="-1" max="1" step="0.05" value="0" data-man="A"><b id="manA"></b></label>
+        <label>B <input type="range" min="-1" max="1" step="0.05" value="0" data-man="B"><b id="manB"></b></label>
+        <label>C <input type="range" min="-1" max="1" step="0.05" value="0" data-man="C"><b id="manC"></b></label>
+        <button type="button" id="manCopy">Copy algorithm's current signal</button>
+        <button type="button" id="manZero">Reset to hold</button>
+      </div>
+    </div>
+    <div class="grid2">
+      <div>
+        <h3>Projected portfolio value</h3>
+        <div class="legend" id="projLegend"></div>
+        <div class="chart"><canvas id="projChart" aria-label="Projected portfolio value"></canvas></div>
+      </div>
+      <div>
+        <h3>At the horizon</h3>
+        <p class="sub" style="font-size:12px">Projected rank assumes everyone else simply holds their current portfolio, so treat it as a rough guide.</p>
+        <div class="tablewrap"><table id="projTable"></table></div>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div>
+        <h3>Projected prices (% change from now)</h3>
+        <div class="legend">
+          <span><i class="swatch" style="border-color:var(--p1)"></i>A</span>
+          <span><i class="swatch" style="border-color:var(--p2)"></i>B</span>
+          <span><i class="swatch" style="border-color:var(--p3)"></i>C</span>
+        </div>
+        <div class="chart small"><canvas id="projPrices" aria-label="Projected price change by product"></canvas></div>
+      </div>
+      <div>
+        <h3>The algorithm's planned trades</h3>
+        <p class="sub" style="font-size:12px">One cell per future tick, after the budget guard.
+          <span class="status"><i class="dot" style="background:var(--pos)"></i>buy</span>
+          <span class="status"><i class="dot" style="background:var(--neg)"></i>sell</span>; deeper color means a bigger trade. Hover a cell for details.</p>
+        <div class="tablewrap"><table class="heat" id="heat"></table></div>
+        <p class="muted" style="font-size:12px" id="heatNote"></p>
+      </div>
+    </div>
   </section>
 
   <!-- RISK -->
@@ -196,8 +289,8 @@ const TRADERS = [ME, ...BASELINES];
 const HOLD = "hold"; // benchmark: my starting holdings, never traded
 const SERIES = [ME, HOLD, ...BASELINES];
 const LABEL = { mayahamdy: "Me", hold: "Never traded", random_trader: "Random trader", random_buyer: "Random buyer", random_seller: "Random seller" };
-const SLOT = { mayahamdy: "--s1", hold: "--ink-2", random_trader: "--s2", random_buyer: "--s3", random_seller: "--s4" };
-const DASH = { mayahamdy: [], hold: [], random_trader: [6, 4], random_buyer: [2, 3], random_seller: [10, 3, 2, 3] };
+const SLOT = { mayahamdy: "--s1", hold: "--ink-2", random_trader: "--s2", random_buyer: "--s3", random_seller: "--seller" };
+const DASH = { mayahamdy: [], hold: [], random_trader: [6, 4], random_buyer: [8, 3], random_seller: [2, 3] };
 const PRODUCTS = ["A", "B", "C"];
 const PSLOT = { A: "--p1", B: "--p2", C: "--p3" };
 const RESERVE = 50;
@@ -363,6 +456,7 @@ function render() {
   renderRisk(st);
   renderMix(S);
   renderTrust(trust);
+  renderProjections();
   renderSignals();
   renderLog();
 }
@@ -647,6 +741,189 @@ function renderLog() {
      <tbody>${rows || `<tr><td colspan="7" class="muted">No decisions logged yet.</td></tr>`}</tbody>`;
 }
 
+// ---------------------------------------------------------------- PROJECTIONS
+const proj = { H: 24, scn: { algo: true, stop: true, manual: false }, band: true, manual: { A: 0, B: 0, C: 0 } };
+const SCN = {
+  algo:   { label: "Algorithm keeps trading", slot: "--s1", dash: [6, 4] },
+  stop:   { label: "Stop trading now",        slot: "--ink-2", dash: [] },
+  manual: { label: "My manual plan",          slot: "--s3", dash: [2, 3] },
+};
+
+// Price paths for the next H (+ HORIZON, so the algorithm can still "see" 12 ticks ahead) ticks.
+function projectPrices(H, trust) {
+  const hist = state.market.history, n = hist.length, out = {};
+  for (const p of PRODUCTS) {
+    const s = signalFor(p, n), price = hist[n - 1][p];
+    const mid = [], lo = [], hi = [];
+    const k0 = s.fit.n - 1, dev0 = price - modelAt(s.fit, k0);
+    const miss = (trust[p].mae ?? 5) / 100; // typical relative miss at 12 ticks
+    for (let h = 0; h <= H + HORIZON; h++) {
+      const m = modelAt(s.fit, k0 + h) + dev0 * Math.pow(0.5, h);
+      const w = miss * Math.sqrt(h / HORIZON);
+      mid.push(Math.max(m, 0.01)); lo.push(Math.max(m * (1 - w), 0.01)); hi.push(m * (1 + w));
+    }
+    out[p] = { mid, lo, hi, miss };
+  }
+  return out;
+}
+
+// Replays the market's execution rules on the projected (central) price path.
+function simulate(mode, H, P) {
+  const h0 = state.live[ME];
+  const h = { money: h0.money, ...Object.fromEntries(PRODUCTS.map(p => [p, h0.products[p] || 0])) };
+  const val = k => h.money + PRODUCTS.reduce((a, p) => a + h[p] * P[p].mid[k], 0);
+  const sigma = k => Math.sqrt(PRODUCTS.reduce((a, p) => a + (h[p] * P[p].mid[k] * P[p].miss * Math.sqrt(k / HORIZON)) ** 2, 0));
+  const pts = [{ k: 0, v: val(0), s: 0 }], plan = [];
+  for (let k = 0; k < H; k++) {
+    const dec = {}, raw = {};
+    for (const p of PRODUCTS) {
+      const now = P[p].mid[k];
+      raw[p] = mode === "algo" ? Math.max(-1, Math.min(1, GAIN * (P[p].mid[k + HORIZON] - now) / now))
+             : mode === "manual" ? proj.manual[p] : 0;
+      // apply_budget_guard, same as scripts/algorithm.py
+      let d = raw[p];
+      if (d > 0) {
+        if (h.money <= RESERVE) d = 0;
+        else { const maxU = (h.money - RESERVE) / now; if (100 * d > maxU) d = Math.round(maxU / 100 * 1000) / 1000; }
+      }
+      dec[p] = d;
+    }
+    const units = {};
+    for (const p of PRODUCTS) { // executed at the next tick's price, A then B then C
+      const pr = P[p].mid[k + 1], d = dec[p];
+      if (d > 0) { const u = Math.min(100 * d, h.money / pr); h[p] += u; h.money -= u * pr; units[p] = u; }
+      else if (d < 0) { const u = Math.min(-100 * d, h[p]); h[p] -= u; h.money += u * pr; units[p] = -u; }
+      else units[p] = 0;
+    }
+    plan.push({ raw, dec, units });
+    pts.push({ k: k + 1, v: val(k + 1), s: sigma(k + 1) });
+  }
+  return { pts, plan, end: { ...h } };
+}
+
+let others = null; // [{id, name, holdings}] for the projected-rank column
+async function loadOthers() {
+  try {
+    const reg = await getJSON([ORG + "/traders/registry.json"]);
+    const ids = [...reg.traders.map(t => ({ id: t.id, name: t.name || t.id })), ...BASELINES.map(id => ({ id, name: id }))]
+      .filter(t => t.id !== ME);
+    const hs = await Promise.all(ids.map(t => getJSON([`${ORG}/traders/${t.id}/holdings.json`]).catch(() => null)));
+    others = ids.map((t, i) => ({ ...t, holdings: hs[i] })).filter(t => t.holdings);
+    if (state) renderProjections();
+  } catch (e) { others = []; }
+}
+
+function renderProjections() {
+  if (!state || !state.live[ME]) return;
+  const H = proj.H, hist = state.market.history, lastT = hist[hist.length - 1].t;
+  const trust = computeTrust(), P = projectPrices(H, trust);
+
+  document.getElementById("hzV").textContent = `${H} tick${H > 1 ? "s" : ""}`;
+  const recent = hist.slice(-11), gapsH = (Date.parse(recent[recent.length - 1].timestamp) - Date.parse(recent[0].timestamp)) / 3.6e6 / (recent.length - 1);
+  const hrs = gapsH * H;
+  document.getElementById("hzTime").textContent = `≈ ${hrs < 48 ? hrs.toFixed(0) + " h" : (hrs / 24).toFixed(1) + " days"} at the recent tick pace (one every ~${gapsH.toFixed(1)} h)`;
+  document.getElementById("manualBox").hidden = !proj.scn.manual;
+  for (const p of PRODUCTS) document.getElementById("man" + p).textContent = sgn(proj.manual[p]);
+
+  const sims = {};
+  for (const m of Object.keys(SCN)) if (proj.scn[m] || m === "algo" || m === "stop") sims[m] = simulate(m, H, P);
+
+  // --- value chart: recent actual + one line (and optional band) per visible scenario
+  const S = series();
+  const actual = S.since[ME].slice(-10).map(q => ({ x: q.t, y: q.v, ts: q.ts }));
+  const nowV = sims.stop.pts[0].v;
+  if (actual.length && actual[actual.length - 1].x < lastT) actual.push({ x: lastT, y: nowV });
+  const ds = [{ label: "Me (actual)", data: actual, borderColor: css("--s1"), backgroundColor: css("--s1"),
+                borderWidth: 3, pointRadius: 3, tension: 0 }];
+  const visible = Object.keys(SCN).filter(m => proj.scn[m]);
+  for (const m of visible) {
+    const c = css(SCN[m].slot), pts = sims[m].pts;
+    if (proj.band) {
+      ds.push({ label: "_hi", _band: true, data: pts.map(q => ({ x: lastT + q.k, y: q.v + q.s })), borderWidth: 0, pointRadius: 0,
+                backgroundColor: c + "22", fill: "+1" });
+      ds.push({ label: "_lo", _band: true, data: pts.map(q => ({ x: lastT + q.k, y: q.v - q.s })), borderWidth: 0, pointRadius: 0, fill: false });
+    }
+    ds.push({ label: SCN[m].label, data: pts.map(q => ({ x: lastT + q.k, y: q.v })), borderColor: c, backgroundColor: c,
+              borderWidth: 2, borderDash: SCN[m].dash, pointRadius: 0, pointHoverRadius: 4, tension: 0 });
+  }
+  const o = baseOptions("Portfolio value", v => fmt(v));
+  o.plugins.tooltip.filter = it => !it.dataset._band;
+  o.plugins.tooltip.callbacks.title = items => `Tick ${items[0].raw.x}` + (items[0].raw.x > lastT ? ` (projected, +${items[0].raw.x - lastT})` : "");
+  draw("projChart", { type: "line", data: { datasets: ds }, options: o });
+  document.getElementById("projLegend").innerHTML =
+    `<span><i class="swatch" style="border-color:var(--s1);border-top-width:3px"></i>Me (actual)</span>` +
+    visible.map(m => `<span><i class="swatch" style="border-color:var(${SCN[m].slot});border-top-style:${SCN[m].dash.length ? "dashed" : "solid"}"></i>${SCN[m].label}</span>`).join("") +
+    (proj.band ? `<span class="muted">shaded = ±1 typical miss</span>` : "");
+
+  // --- table at the horizon
+  const rankOf = v => {
+    if (!others || !others.length) return "…";
+    const vals = others.map(t => value(t.holdings, Object.fromEntries(PRODUCTS.map(p => [p, P[p].mid[H]]))));
+    return `${vals.filter(x => x > v).length + 1} / ${vals.length + 1}`;
+  };
+  const stopEnd = sims.stop.pts[H].v;
+  document.getElementById("projTable").innerHTML =
+    `<thead><tr><th>Scenario</th><th class="num">Value</th><th class="num">vs. now</th><th class="num">vs. stop</th><th class="num">Rank</th></tr></thead><tbody>` +
+    visible.map(m => { const e = sims[m].pts[H]; return `<tr class="${m === "algo" ? "me" : ""}">
+      <td style="white-space:nowrap"><i class="swatch" style="border-color:var(${SCN[m].slot});border-top-style:${SCN[m].dash.length ? "dashed" : "solid"}"></i> ${SCN[m].label}</td>
+      <td class="num">${fmt(e.v)}<div class="muted" style="font-size:11px">± ${fmt(e.s)}</div></td>
+      <td class="num">${pct((e.v / nowV - 1) * 100)}</td>
+      <td class="num">${m === "stop" ? "—" : (e.v - stopEnd >= 0 ? "+" : "−") + fmt(Math.abs(e.v - stopEnd))}</td>
+      <td class="num">${rankOf(e.v)}</td></tr>`; }).join("") +
+    `</tbody>` + (visible.length ? "" : `<tbody><tr><td colspan="5" class="muted">Tick a scenario above.</td></tr></tbody>`);
+
+  // --- projected price change per product, with bands
+  const pds = [];
+  for (const p of PRODUCTS) {
+    const c = css(PSLOT[p]), base = P[p].mid[0], xs = k => lastT + k, pc = v => (v / base - 1) * 100;
+    if (proj.band) {
+      pds.push({ label: "_hi", _band: true, data: P[p].hi.slice(0, H + 1).map((v, k) => ({ x: xs(k), y: pc(v) })), borderWidth: 0, pointRadius: 0, backgroundColor: c + "26", fill: "+1" });
+      pds.push({ label: "_lo", _band: true, data: P[p].lo.slice(0, H + 1).map((v, k) => ({ x: xs(k), y: pc(v) })), borderWidth: 0, pointRadius: 0, fill: false });
+    }
+    pds.push({ label: p, data: P[p].mid.slice(0, H + 1).map((v, k) => ({ x: xs(k), y: pc(v), price: v })), borderColor: c, backgroundColor: c,
+               borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.2 });
+  }
+  const po = baseOptions("Change from now (%)", v => pct(v, 0));
+  po.plugins.tooltip.filter = it => !it.dataset._band;
+  po.plugins.tooltip.callbacks.title = items => `Tick ${items[0].raw.x} (+${items[0].raw.x - lastT})`;
+  po.plugins.tooltip.callbacks.label = c => `${c.dataset.label}: ${pct(c.parsed.y, 1)} (price ${c.raw.price.toFixed(3)})`;
+  draw("projPrices", { type: "line", data: { datasets: pds }, options: po });
+
+  // --- heat strip of the algorithm's planned trades
+  const plan = sims.algo.plan;
+  const cell = (k, p) => {
+    const d = plan[k].dec[p], r = plan[k].raw[p], u = plan[k].units[p];
+    const col = d > 0 ? css("--pos") : css("--neg");
+    const a = Math.round(Math.min(1, Math.abs(d)) * 220 + (d ? 35 : 0)).toString(16).padStart(2, "0");
+    const tip = `Tick ${lastT + k + 1}, product ${p}: raw ${sgn(r)}` + (Math.abs(r - d) > 1e-9 ? `, budget guard → ${sgn(d)}` : "") +
+                ` → ${u > 0 ? "buy " + fmt(u, 1) + " units" : u < 0 ? "sell " + fmt(-u, 1) + " units" : "no trade"}`;
+    return `<td title="${tip}" style="background:${d ? col + a : "var(--grid)"}"></td>`;
+  };
+  const step = Math.max(1, Math.ceil(H / 8));
+  document.getElementById("heat").innerHTML =
+    PRODUCTS.map(p => `<tr><th>${p}</th>${plan.map((_, k) => cell(k, p)).join("")}</tr>`).join("") +
+    `<tr class="tickrow"><th></th>${plan.map((_, k) => `<td>${(k + 1) % step === 0 || k === 0 ? "+" + (k + 1) : ""}</td>`).join("")}</tr>`;
+  const cut = plan.filter(q => PRODUCTS.some(p => q.raw[p] > 0 && q.dec[p] < q.raw[p] - 1e-9)).length;
+  const end = sims.algo.end;
+  document.getElementById("heatNote").textContent =
+    `End of horizon: cash ${fmt(end.money)} · A ${fmt(end.A)} · B ${fmt(end.B)} · C ${fmt(end.C)} units.` +
+    (cut ? ` The budget guard trims buys on ${cut} of ${H} ticks; cash, not the signal, is the limit there.` : "");
+}
+
+document.getElementById("hz").addEventListener("input", e => { proj.H = +e.target.value; renderProjections(); });
+document.getElementById("bandOn").addEventListener("change", e => { proj.band = e.target.checked; renderProjections(); });
+document.querySelectorAll("[data-scn]").forEach(c => c.addEventListener("change", () => { proj.scn[c.dataset.scn] = c.checked; renderProjections(); }));
+document.querySelectorAll("[data-man]").forEach(r => r.addEventListener("input", () => { proj.manual[r.dataset.man] = +r.value; renderProjections(); }));
+function setManual(vals) {
+  for (const p of PRODUCTS) { proj.manual[p] = vals[p]; document.querySelector(`[data-man="${p}"]`).value = vals[p]; }
+  renderProjections();
+}
+document.getElementById("manCopy").addEventListener("click", () => {
+  const n = state.market.history.length;
+  setManual(Object.fromEntries(PRODUCTS.map(p => [p, Math.round((signalFor(p, n)?.signal || 0) * 20) / 20])));
+});
+document.getElementById("manZero").addEventListener("click", () => setManual({ A: 0, B: 0, C: 0 }));
+
 document.querySelectorAll("[data-perf]").forEach(b => b.addEventListener("click", () => {
   perfMode = b.dataset.perf;
   document.querySelectorAll("[data-perf]").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -661,7 +938,8 @@ document.getElementById("refresh").addEventListener("click", load);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => state && render());
 new MutationObserver(() => state && render()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 load();
-setInterval(load, 10 * 60 * 1000);
+loadOthers();
+setInterval(() => { load(); loadOthers(); }, 10 * 60 * 1000);
 </script>
 </body>
 </html>
