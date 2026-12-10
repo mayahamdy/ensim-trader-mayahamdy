@@ -510,5 +510,21 @@
   },
   "money": 19101.96,
   "reason": "A: price 4.449, 12-tick forecast 4.614 (+3.69%, cycle 48 ticks, R2 0.98) -> buy +1.000 | B: price 11.361, 12-tick forecast 11.221 (-1.23%, cycle 95 ticks, R2 0.98) -> sell -0.493 | C: price 0.737, 12-tick forecast 1.155 (+56.72%, cycle 24 ticks, R2 0.98) -> buy +1.000"
+ },
+ {
+  "updated_at": "2026-12-10T19:58:43Z",
+  "market_t": 418,
+  "decision": {
+   "A": 1.0,
+   "B": -0.942,
+   "C": 1.0
+  },
+  "raw_signal": {
+   "A": 1.0,
+   "B": -0.942,
+   "C": 1.0
+  },
+  "money": 18577.58,
+  "reason": "A: price 4.476, 12-tick forecast 4.697 (+4.93%, cycle 48 ticks, R2 0.98) -> buy +1.000 | B: price 11.482, 12-tick forecast 11.212 (-2.35%, cycle 95 ticks, R2 0.98) -> sell -0.942 | C: price 0.767, 12-tick forecast 1.108 (+44.34%, cycle 24 ticks, R2 0.98) -> buy +1.000"
  }
 ]
